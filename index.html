@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Radical Run</title>
+<style>
+body{margin:0;padding:env(safe-area-inset-top) 16px 30px;background:#143d33;color:#f5f1e3;font:18px system-ui;text-align:center}
+button{display:block;width:100%;margin:10px 0;padding:16px;font:inherit;border:2px solid #f5f1e3;border-radius:14px;background:#1f5547;color:inherit}
+.card{margin:16px 0;padding:32px 10px;background:#f5f1e3;color:#143d33;border-radius:18px;font-size:24px}
+.good{background:#2e9e5b}.bad{background:#b8433a}
+</style>
+<div id="app"></div>
+<script>
+const names=["Identities","Inverse derivatives","Trig integrals","Inverse integrals"];
+const sets=[
+`sin²x + cos²x=1
+1 + tan²x=sec²x
+1 + cot²x=csc²x
+sin 2x=2 sin x cos x
+cos 2x=cos²x − sin²x
+sin²x=(1 − cos 2x)/2
+cos²x=(1 + cos 2x)/2
+tan 2x=2tan x/(1 − tan²x)
+sin(a+b)=sin a cos b + cos a sin b
+cos(a+b)=cos a cos b − sin a sin b`,
+`d/dx arcsin x=1/√(1−x²)
+d/dx arccos x=−1/√(1−x²)
+d/dx arctan x=1/(1+x²)
+d/dx arccot x=−1/(1+x²)
+d/dx arcsec x=1/(|x|√(x²−1))
+d/dx arccsc x=−1/(|x|√(x²−1))`,
+`∫sin x dx=−cos x + C
+∫cos x dx=sin x + C
+∫sec²x dx=tan x + C
+∫csc²x dx=−cot x + C
+∫sec x tan x dx=sec x + C
+∫csc x cot x dx=−csc x + C
+∫tan x dx=ln|sec x| + C
+∫cot x dx=ln|sin x| + C
+∫sec x dx=ln|sec x + tan x| + C
+∫csc x dx=−ln|csc x + cot x| + C`,
+`∫dx/√(a²−x²), a>0=arcsin(x/a) + C
+∫dx/(a²+x²)=(1/a)arctan(x/a) + C
+∫dx/(x√(x²−a²)), a>0=(1/a)arcsec(|x|/a) + C
+∫arcsin x dx=x arcsin x + √(1−x²) + C
+∫arccos x dx=x arccos x − √(1−x²) + C
+∫arctan x dx=x arctan x − ½ln(1+x²) + C`];
+const cards=sets.flatMap((s,g)=>s.split("\n").map(line=>{
+  const i=line.lastIndexOf("=");
+  return {q:line.slice(0,i),a:line.slice(i+1),g};
+}));
+let w={};
+try{w=JSON.parse(localStorage.w||"{}")}catch(e){}
+let deck,card,level,score,lives,streak,chips,bonus,n;
+const app=document.getElementById("app");
+const shuffle=a=>a.sort(()=>Math.random()-.5);
+const target=()=>150+(level-1)*100;
+
+function screen(html,buttons){
+  app.innerHTML=html;
+  buttons.forEach(([label,fn])=>{
+    const b=document.createElement("button");
+    b.textContent=label;b.onclick=fn;app.append(b);
+  });
+}
+function menu(){
+  screen("<h1>Radical Run</h1>",
+    [...names,"Mix it all"].map((t,i)=>[t,()=>start(i)]));
+}
+function start(i){
+  deck=cards.filter(c=>i==4||c.g==i);
+  level=1;lives=3;streak=0;chips=10;bonus=0;
+  round();
+}
+function round(){score=0;n=0;ask()}
+function pick(){
+  const pool=deck.filter(c=>c!==card);
+  let r=Math.random()*pool.reduce((s,c)=>s+(w[c.q]||1),0);
+  return pool.find(c=>(r-=w[c.q]||1)<=0)||pool[0];
+}
+function ask(){
+  card=pick();n++;
+  const wrong=shuffle(cards.filter(c=>c.g==card.g&&c!==card)).slice(0,3);
+  const opts=shuffle([card,...wrong]);
+  screen(`<p>Level ${level} · ${"♥".repeat(lives)}<br>${score} / ${target()} · Card ${n}/8 · Streak ${streak}</p><div class="card">${card.q}</div>`,
+    opts.map(o=>[o.a,()=>answer(o)]));
+}
+function answer(o){
+  const ok=o===card;
+  let msg;
+  if(ok){
+    streak++;
+    const mult=1+Math.min(streak,5)+bonus;
+    score+=chips*mult;
+    w[card.q]=Math.max(.3,(w[card.q]||1)*.6);
+    msg=`${chips} × ${mult} = +${chips*mult}`;
+  }else{
+    streak=0;lives--;
+    w[card.q]=Math.min(10,(w[card.q]||1)+3);
+    msg="Missed it";
+  }
+  try{localStorage.w=JSON.stringify(w)}catch(e){}
+  screen(`<div class="card ${ok?"good":"bad"}">${msg}<p>${card.q}<br><b>${card.a}</b></p></div>`,
+    [["Next",next]]);
+}
+function next(){
+  if(lives<1)return end();
+  if(n<8)return ask();
+  if(score<target())return end();
+  level++;
+  screen("<h2>Level cleared! Pick a power-up</h2>",[
+    ["+5 points per card",()=>{chips+=5;round()}],
+    ["+1 multiplier",()=>{bonus++;round()}],
+    ["+1 heart",()=>{lives++;round()}]]);
+}
+function end(){
+  screen(`<h2>Run over at level ${level}</h2>`,[["Play again",menu]]);
+}
+menu();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
